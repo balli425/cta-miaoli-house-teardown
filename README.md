@@ -4,6 +4,10 @@
 
 **線上觀看：** https://balli425.github.io/cta-miaoli-house-teardown/
 
+**示範影片（自動導覽，1 分 3 秒）：** https://balli425.github.io/cta-miaoli-house-teardown/demo.mp4
+
+手機開啟會自動切換成手機版（一指旋轉、兩指縮放與平移）；右上角可改用電腦版或手機版。
+
 錯層中庭透天住宅（地上 4 層、前後棟錯開半層）的互動說明頁。開啟後會自動導覽，任何操作即可接手。
 
 - 拆解滑桿：外皮 → 牆 → 柱 → 基礎，五層依序拆開、組裝
