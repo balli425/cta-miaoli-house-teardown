@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>苗栗宅環景</title>
+<style>
+  :root { --cta: #00A1E9; --ink: #1A1A1A; --panel: rgba(250, 248, 243, 0.94); --line: #5B6770; --soft: #EAF6FD; --warm: #FFF2CC; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2B2F33; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; color: var(--ink); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  .box { position: fixed; z-index: 5; background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  #title { left: 14px; top: 14px; padding: 9px 14px; max-width: calc(100vw - 28px); }
+  #title b { color: var(--cta); font-size: 18px; }
+  #title span { display: block; font-size: 14px; margin-top: 3px; }
+  #home { display: none; margin-top: 6px; font-size: 14px; font-weight: 700; color: #0B5E86; text-decoration: none; border-top: 1.5px solid var(--line); padding-top: 5px; }
+  #home:hover { text-decoration: underline; }
+  #ver { right: 14px; top: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #ver .cap { font-size: 13px; font-weight: 700; padding: 0 4px; }
+  button { font: inherit; font-size: 15px; color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 12px; text-align: left; cursor: pointer; }
+  button.on { background: var(--soft); border-color: var(--cta); font-weight: 700; }
+  button:disabled { background: #F3EFE6; font-style: italic; cursor: not-allowed; }
+  #help { left: 14px; bottom: 14px; padding: 8px 12px; font-size: 14px; line-height: 1.6; }
+  #nav { right: 14px; bottom: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-width: calc(100vw - 28px); }
+  #spc, #stn { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #nav .cap { font-size: 13px; font-weight: 700; min-width: 2.2em; }
+  #nav button { padding: 7px 11px; }
+  .spot { position: fixed; transform: translate(-50%, -50%); width: 74px; height: 74px; border-radius: 50%; border: 3px solid #fff; background: rgba(0, 161, 233, .55); color: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.45); user-select: none; }
+  .spot:hover { background: rgba(0, 161, 233, .85); }
+  #msg { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px; font-size: 16px; display: none; background: var(--warm); }
+  @media (max-width: 720px) {
+    #title b { font-size: 16px; } #title span { font-size: 13px; }
+    #title { left: 10px; top: 10px; padding: 7px 12px; }
+    #ver { top: 72px; right: 10px; left: 10px; flex-direction: row; flex-wrap: wrap; padding: 6px; }   /* 窄螢幕：顯示方式放標題下方，不跟下方的空間列重疊 */
+    #ver .cap { display: none; } #ver button { flex: 1; font-size: 14px; padding: 8px 6px; text-align: center; }
+    #help { display: none; } #nav { left: 10px; right: 10px; bottom: 10px; } #nav button { font-size: 14px; padding: 7px 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title" class="box"><b>苗栗宅環景</b><span id="sub"></span><a id="home"></a></div>
+<div id="ver" class="box"><div class="cap">顯示方式（鍵盤 1、2、3）</div></div>
+<div id="nav" class="box"><div id="spc"><span class="cap">空間</span></div><div id="stn"><span class="cap">站點</span></div></div>
+<div id="help" class="box">拖曳：環顧四周　滾輪／兩指：拉近拉遠<br>點畫面上的藍色圓圈：走過去　右下角：換空間</div>
+<div id="msg" class="box"></div>
+<script>
+const DATA = {"spaces": [{"key": "exterior", "name": "外觀", "stations": ["S8"]}, {"key": "living", "name": "客廳", "stations": ["S1", "S2", "S9"]}, {"key": "dining", "name": "餐廳廚房", "stations": ["S3"]}, {"key": "bedroom", "name": "孝親房", "stations": ["S5"]}, {"key": "bath", "name": "浴室", "stations": ["S6"]}, {"key": "family", "name": "起居室", "stations": ["S4"]}, {"key": "altar", "name": "佛堂", "stations": ["S7"]}, {"key": "stair", "name": "樓梯", "stations": ["S10", "S11", "S12", "S13"]}], "stations": {"S8": {"name": "門前", "eye": [3.5999999046325684, -4.599999904632568, 1.5499999523162842], "floor": 0.0, "yaw": 0, "links": ["S9"], "img": {"A": "pano/S8_A.jpg", "B": "pano/S8_B.jpg", "M": "pano/S8_M.jpg"}}, "S1": {"name": "客廳中央", "eye": [2.759999990463257, 8.399999618530273, 1.5], "floor": 0.0, "yaw": 0, "links": ["S9", "S2", "S3"], "img": {"A": "pano/S1_A.jpg", "B": "pano/S1_B.jpg", "M": "pano/S1_M.jpg"}}, "S2": {"name": "靠中庭", "eye": [2.759999990463257, 10.399999618530273, 1.5], "floor": 0.0, "yaw": 0, "links": ["S1", "S3"], "img": {"A": "pano/S2_A.jpg", "B": "pano/S2_B.jpg", "M": "pano/S2_M.jpg"}}, "S9": {"name": "玄關", "eye": [4.599999904632568, 7.800000190734863, 1.5], "floor": 0.0, "yaw": -40, "links": ["S8", "S1"], "img": {"A": "pano/S9_A.jpg", "B": "pano/S9_B.jpg", "M": "pano/S9_M.jpg"}, "transit": true, "spot": "玄關"}, "S3": {"name": "餐廳", "eye": [3.950000047683716, 14.899999618530273, 3.0999999046325684], "floor": 1.6, "yaw": -90, "links": ["S2", "S10"], "img": {"A": "pano/S3_A.jpg", "B": "pano/S3_B.jpg", "M": "pano/S3_M.jpg"}}, "S5": {"name": "孝親房", "eye": [2.450000047683716, 9.550000190734863, 4.699999809265137], "floor": 3.2, "yaw": -100, "links": ["S10"], "img": {"A": "pano/S5_A.jpg", "B": "pano/S5_B.jpg", "M": "pano/S5_M.jpg"}}, "S6": {"name": "浴室", "eye": [4.5, 8.449999809265137, 4.699999809265137], "floor": 3.2, "yaw": -150, "links": ["S10"], "img": {"A": "pano/S6_A.jpg", "B": "pano/S6_B.jpg", "M": "pano/S6_M.jpg"}}, "S4": {"name": "起居室", "eye": [3.950000047683716, 15.399999618530273, 6.300000190734863], "floor": 4.8, "yaw": -90, "links": ["S10", "S11"], "img": {"A": "pano/S4_A.jpg", "B": "pano/S4_B.jpg", "M": "pano/S4_M.jpg"}}, "S7": {"name": "佛堂", "eye": [1.7400000095367432, 8.449999809265137, 11.100000381469727], "floor": 9.6, "yaw": 0, "links": ["S13"], "img": {"A": "pano/S7_A.jpg", "B": "pano/S7_B.jpg", "M": "pano/S7_M.jpg"}}, "S10": {"name": "二樓梯廳", "eye": [4.300000190734863, 10.600000381469727, 4.699999809265137], "floor": 3.2, "yaw": 0, "links": ["S3", "S5", "S6", "S4"], "img": {"A": "pano/S10_A.jpg", "B": "pano/S10_B.jpg", "M": "pano/S10_M.jpg"}, "transit": true, "spot": "二樓梯廳"}, "S11": {"name": "三樓梯廳", "eye": [4.300000190734863, 10.600000381469727, 7.900000095367432], "floor": 6.4, "yaw": 0, "links": ["S4", "S12"], "img": {"A": "pano/S11_A.jpg", "B": "pano/S11_B.jpg", "M": "pano/S11_M.jpg"}, "transit": true, "spot": "三樓梯廳"}, "S12": {"name": "三樓後側梯廳", "eye": [4.300000190734863, 13.699999809265137, 9.5], "floor": 8.0, "yaw": 180, "links": ["S11", "S13"], "img": {"A": "pano/S12_A.jpg", "B": "pano/S12_B.jpg", "M": "pano/S12_M.jpg"}, "transit": true, "spot": "三樓後側梯廳"}, "S13": {"name": "四樓梯廳", "eye": [4.300000190734863, 10.600000381469727, 11.100000381469727], "floor": 9.6, "yaw": 0, "links": ["S12", "S7"], "img": {"A": "pano/S13_A.jpg", "B": "pano/S13_B.jpg", "M": "pano/S13_M.jpg"}, "transit": true, "spot": "四樓梯廳"}}, "versions": [{"key": "A", "label": "AI 圖貼回模型"}, {"key": "B", "label": "同站點六張各自出圖"}, {"key": "M", "label": "模型原始渲染"}], "sgn": {"S8": 1, "S1": 1, "S2": 1, "S9": 1, "S3": 1, "S5": 1, "S6": 1, "S4": 1, "S7": 1, "S10": 1, "S11": 1, "S12": 1, "S13": 1}, "start": "S1", "home": {"url": "./", "label": "← 結構拆解 3D 模型"}, "preload": true};
+// DATA = { spaces: [{key, name, stations: [站點代號]}], stations: {S1: {name, space, eye:[x,y,z], floor: 地板高度, yaw: 進站時面向（度，0＝北、90＝東）, links: [可直接走到的站點], img: {key: dataURI}}, ...},
+//          versions: [{key, label}], sgn: {站點: 經度方向} }
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+const VS = 'attribute vec2 p; varying vec2 q; void main(){ q = p; gl_Position = vec4(p, 0.0, 1.0); }';
+const FS = `precision highp float;
+varying vec2 q; uniform sampler2D t; uniform vec3 f, r, u; uniform vec2 k; uniform float sg;
+void main(){
+  vec3 d = normalize(f + r * q.x * k.x + u * q.y * k.y);
+  float lon = atan(d.x, d.y) * sg, lat = asin(clamp(d.z, -1.0, 1.0));
+  gl_FragColor = texture2D(t, vec2(lon / 6.28318530718 + 0.5, 0.5 - lat / 3.14159265359));
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const pg = gl.createProgram(); gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pg); gl.useProgram(pg);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(pg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(pg, n);
+const MAXT = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return DATA.stations[h] ? h : null; };      // 網址後面加 #S5 可直接開在該站點
+const S = { stn: fromHash() || DATA.start || DATA.spaces[0].stations[0], ver: DATA.versions[0].key, yaw: 0, pitch: 0, fov: 85 };
+S.yaw = (DATA.stations[S.stn].yaw || 0) * Math.PI / 180;
+const spaceOf = k => DATA.spaces.find(sp => sp.stations.includes(k));
+function go(k, keepYaw) {   // 換站點；跨空間時轉到該站預設的方向
+  if (!keepYaw) { S.yaw = (DATA.stations[k].yaw || 0) * Math.PI / 180; S.pitch = 0; }
+  S.stn = k; show();
+}
+if (DATA.home) { const a = document.getElementById('home'); a.href = DATA.home.url; a.textContent = DATA.home.label; a.style.display = 'block'; }
+const tex = {};   // 站點|版本 → 貼圖
+let dirty = true;
+const msg = document.getElementById('msg');
+function loadTex(key, uri) {
+  return new Promise(res => {
+    if (tex[key]) return res(tex[key]);
+    const im = new Image();
+    const slow = setTimeout(() => { msg.textContent = '環景圖載入中…'; msg.style.display = 'block'; }, 250);      // 線上版的圖是點了才下載
+    im.onerror = () => { clearTimeout(slow); msg.textContent = '這張環景圖沒有載入成功，請重新整理頁面再試一次'; msg.style.display = 'block'; res(null); };
+    im.onload = () => {
+      clearTimeout(slow); msg.style.display = 'none';
+      let src = im;
+      if (im.width > MAXT) { const c2 = document.createElement('canvas'); c2.width = MAXT; c2.height = MAXT / 2; c2.getContext('2d').drawImage(im, 0, 0, c2.width, c2.height); src = c2; }
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      tex[key] = t; res(t);
+    };
+    im.src = uri;
+  });
+}
+let cur = null; const pre = {};
+function has(stn, ver) { return !!DATA.stations[stn].img[ver]; }
+async function show() {
+  if (!has(S.stn, S.ver)) S.ver = DATA.versions.find(v => has(S.stn, v.key)).key;
+  const key = S.stn + '|' + S.ver, stn = S.stn;
+  const t = await loadTex(key, DATA.stations[S.stn].img[S.ver]);
+  if (stn !== S.stn || key !== S.stn + '|' + S.ver) return;      // 載入期間又換了站點：以後來的為準
+  if (t) cur = t;
+  if (location.hash.slice(1) !== S.stn) history.replaceState(null, '', '#' + S.stn);
+  if (DATA.preload) (DATA.stations[S.stn].links || []).forEach(k => { const u = DATA.stations[k].img[S.ver] || DATA.stations[k].img.A; if (!pre[u]) { pre[u] = new Image(); pre[u].src = u; } });      // 先下載可走到的站點
+  const v = DATA.versions.find(x => x.key === S.ver);
+  const sp = spaceOf(S.stn);
+  document.getElementById('sub').textContent = sp.stations.length > 1 ? sp.name + '｜' + DATA.stations[S.stn].name : sp.name;
+  document.querySelectorAll('#spc button').forEach(b => b.classList.toggle('on', b.dataset.k === sp.key));
+  document.getElementById('stn').style.display = sp.stations.length > 1 ? 'flex' : 'none';
+  document.querySelectorAll('#stn button').forEach(b => b.style.display = sp.stations.includes(b.dataset.k) ? '' : 'none');
+  document.querySelectorAll('#ver button').forEach(b => { b.classList.toggle('on', b.dataset.k === S.ver); b.disabled = !has(S.stn, b.dataset.k); });
+  document.querySelectorAll('#stn button').forEach(b => b.classList.toggle('on', b.dataset.k === S.stn));
+  dirty = true;
+}
+DATA.versions.forEach((v, i) => { const b = document.createElement('button'); b.textContent = (i + 1) + '　' + v.label; b.dataset.k = v.key; b.onclick = () => { S.ver = v.key; show(); }; document.getElementById('ver').appendChild(b); });
+DATA.spaces.forEach(sp => { const b = document.createElement('button'); b.textContent = sp.name; b.dataset.k = sp.key; b.onclick = () => { if (spaceOf(S.stn).key !== sp.key) go(sp.stations[0]); }; document.getElementById('spc').appendChild(b); });
+Object.entries(DATA.stations).forEach(([k, s]) => { const b = document.createElement('button'); b.textContent = s.name; b.dataset.k = k; b.onclick = () => go(k, true); document.getElementById('stn').appendChild(b); });
+const spots = {};
+function walk(k) {   // 點藍色圓圈走過去：過道型站點（玄關、梯廳）進站時面向行進方向；其餘站點同空間維持原方向、跨空間轉到該站預設方向
+  const a = DATA.stations[S.stn].eye, b = DATA.stations[k].eye;
+  if (DATA.stations[k].transit) { S.yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); S.pitch = 0; go(k, true); }
+  else go(k, spaceOf(k).key === spaceOf(S.stn).key);
+}
+Object.entries(DATA.stations).forEach(([k, s]) => { const d = document.createElement('div'); d.className = 'spot'; d.onclick = () => walk(k); document.body.appendChild(d); spots[k] = d; });
+
+function basis() {
+  const cy = Math.cos(S.yaw), sy = Math.sin(S.yaw), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+  const f = [sy * cp, cy * cp, sp], r = [cy, -sy, 0];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  return { f, r, u };
+}
+function draw() {
+  requestAnimationFrame(draw);
+  const w = Math.round(cv.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(cv.clientHeight * Math.min(devicePixelRatio, 2));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty = true; }
+  if (!dirty || !cur) return; dirty = false;
+  gl.viewport(0, 0, w, h);
+  const { f, r, u } = basis(), ty = Math.tan(S.fov * Math.PI / 360), tx = ty * w / h;
+  gl.bindTexture(gl.TEXTURE_2D, cur);
+  gl.uniform3fv(U('f'), f); gl.uniform3fv(U('r'), r); gl.uniform3fv(U('u'), u); gl.uniform2f(U('k'), tx, ty); gl.uniform1f(U('sg'), (DATA.sgn && DATA.sgn[S.stn]) || 1);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const e = DATA.stations[S.stn].eye;
+  for (const [k, s] of Object.entries(DATA.stations)) {
+    const el = spots[k];
+    if (k === S.stn || !(DATA.stations[S.stn].links || []).includes(k)) { el.style.display = 'none'; continue; }
+    const same = spaceOf(k).key === spaceOf(S.stn).key;
+    const dz = (s.floor || 0) - (DATA.stations[S.stn].floor || 0);      // 樓層不同時標示上樓、下樓
+    el.innerHTML = (dz > 0.5 ? '上樓到<br>' : dz < -0.5 ? '下樓到<br>' : '') + (s.spot || (same ? s.name : spaceOf(k).name));      // 同一層只寫名稱
+    const d = [s.eye[0] - e[0], s.eye[1] - e[1], (s.floor || 0) + 0.03 - e[2]];
+    const z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], x = d[0] * r[0] + d[1] * r[1] + d[2] * r[2], y = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+    const sx = x / z / tx, sy2 = y / z / ty;
+    if (z <= 0.05 || Math.abs(sx) > 1.05 || Math.abs(sy2) > 1.05) { el.style.display = 'none'; continue; }
+    el.style.display = 'flex'; el.style.left = ((sx + 1) / 2 * cv.clientWidth) + 'px'; el.style.top = ((1 - sy2) / 2 * cv.clientHeight) + 'px';
+  }
+}
+// ---- 操作：拖曳、滾輪、兩指 ----
+const pts = new Map(); let pinch0 = 0, fov0 = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); cv.classList.add('drag');
+  if (pts.size === 2) { const a = [...pts.values()]; pinch0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); fov0 = S.fov; } });
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) {
+    const kk = S.fov * Math.PI / 180 / cv.clientHeight;
+    S.yaw -= dx * kk; S.pitch = Math.max(-1.45, Math.min(1.45, S.pitch + dy * kk)); dirty = true;
+  } else if (pts.size === 2) {
+    const a = [...pts.values()], dd = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
+    if (pinch0 > 0) { S.fov = Math.max(35, Math.min(105, fov0 * pinch0 / dd)); dirty = true; }
+  }
+});
+const up = e => { pts.delete(e.pointerId); if (!pts.size) cv.classList.remove('drag'); pinch0 = 0; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); S.fov = Math.max(35, Math.min(105, S.fov + e.deltaY * 0.04)); dirty = true; }, { passive: false });
+addEventListener('keydown', e => { const i = '123456789'.indexOf(e.key); if (i >= 0 && DATA.versions[i] && has(S.stn, DATA.versions[i].key)) { S.ver = DATA.versions[i].key; show(); } });
+addEventListener('resize', () => dirty = true);
+addEventListener('hashchange', () => { const h = fromHash(); if (h && h !== S.stn) go(h); });
+window.PANO = { S, show, redraw: () => dirty = true };
+show(); draw();
+</script>
+</body>
+</html>
